@@ -264,10 +264,6 @@ const buildFullServiceSummaryRows = (pricing, rawSchedule = {}) => {
   addExtra("Rush fee (≤2 days)", pricing?.rush);
   if (dropPremium) addExtra(slotLabel("delivery", dropType, dropValue), pricing?.dropFee);
   if (pickPremium) addExtra(slotLabel("pickup", pickType, pickValue), pricing?.pickFee);
-  if (Number(pricing?.holiday) > 0) {
-    const period = safe(pricing?.holidayPeriod).trim();
-    addExtra(period ? `Holiday rental surcharge (${period})` : "Holiday rental surcharge", pricing.holiday);
-  }
   if (extra.length) {
     rows.push({ label: "Additional service fees", isHeading: true });
     rows.push(...extra);
