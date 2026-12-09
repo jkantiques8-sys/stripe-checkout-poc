@@ -559,6 +559,10 @@ export default async (req) => {
       p.items.length > 0 &&
       p.items.every((it) => /^chair_/i.test(safe(it?.sku || it?.id || ""))));
 
+  if (isSelfFlow && process.env.SELF_SERVICE_RENTALS_ENABLED !== "true") {
+    return json(403, { ok: false, error: "Self-service chair rentals are unavailable. Please request full-service delivery." });
+  }
+
   const schedule = getSchedule(p);
   const addr = getAddress(p);
   const pricing = p?.pricing || p?.totals || {};
