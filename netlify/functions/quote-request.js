@@ -31,6 +31,7 @@ const SIG_PHONE = "(718) 218-4057";
 
 // EDIT THIS MAP to match your catalog unit prices.
 const SKU_PRICE_MAP = {
+  "ceremony-benches": 100,
   "ASH-NYC-steel-table": 400,
   dark: 10,
   "end-leaves": 50,
@@ -48,6 +49,7 @@ const SKU_PRICE_MAP = {
 };
 
 const SKU_NAME_MAP = {
+  "ceremony-benches": "Vintage Ceremony Benches",
   "ASH-NYC-steel-table": "ASH NYC Standard Steel Table",
   dark: "Vintage Folding Chairs — Dark",
   "end-leaves": "End Leaves (pair)",
@@ -261,6 +263,7 @@ const buildFullServiceSummaryRows = (pricing, rawSchedule = {}) => {
     const n = amount(val);
     if (Number.isFinite(n) && Math.abs(n) >= 0.000001) extra.push({ label, value: n });
   };
+  addExtra("Oversized Furniture Delivery Surcharge", pricing?.oversized);
   addExtra("Rush fee (≤2 days)", pricing?.rush);
   if (dropPremium) addExtra(slotLabel("delivery", dropType, dropValue), pricing?.dropFee);
   if (pickPremium) addExtra(slotLabel("pickup", pickType, pickValue), pricing?.pickFee);
