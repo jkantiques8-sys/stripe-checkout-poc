@@ -227,8 +227,6 @@ const summaryWindowLabel = (typeRaw, rangeRaw) => {
     : `${hour12(start)} ${period(start)}–${hour12(end)} ${period(end)}`;
 };
 
-const BENCH_VEHICLE_NOTICE = "Due to their size, ceremony benches may require an oversized vehicle surcharge on smaller orders, depending on the quantity and combination of furniture requested. Any applicable surcharge will be confirmed upon review of your order.";
-
 // Cached pages may still send the retired fee in their pricing payload.
 const removeLegacyOversizedFee = (pricing) => {
   const fee = Number(pricing.oversized);
@@ -430,7 +428,6 @@ const htmlTableSummary = (rows) => {
 
   const body = rows
     .map((r, index) => {
-      if (r.isNotice) return `<tr><td colspan="2" style="padding:12px 0 8px;">${escapeHtml(r.label)}</td></tr>`;
       if (r.isHeading) return `
         <tr>
           <td colspan="2" style="padding:16px 0 6px; border-top:1px solid #ccc; font-weight:700;">
@@ -448,7 +445,7 @@ const htmlTableSummary = (rows) => {
             ${escapeHtml(r.label)}
           </td>
           <td style="padding:${padding}; border-bottom:${border}; text-align:right; white-space:nowrap; ${emphasized ? "font-weight:700;" : ""}">
-            ${fmtMoneyOrDash(r.value)}
+            ${(r.status || fmtMoneyOrDash(r.value))}
           </td>
         </tr>
       `;
@@ -476,7 +473,7 @@ const textItems = (items) =>
     .join("\n");
 
 const textSummary = (rows) =>
-  rows.map((r) => r.isNotice ? `\n${r.label}` : r.isHeading ? `\n${r.label}:` : `${r.isSubtotal || r.isTotal ? "" : "- "}${r.label}: ${fmtMoneyOrDash(r.value)}`).join("\n");
+  rows.map((r) => r.isHeading ? `\n${r.label}:` : `${r.isSubtotal || r.isTotal ? "" : "- "}${r.label}: ${(r.status || fmtMoneyOrDash(r.value))}`).join("\n");
 
 async function sendResend({ apiKey, from, to, subject, text, html }) {
   const r = await fetch("https://api.resend.com/emails", {
@@ -584,7 +581,12 @@ export default async (req) => {
     ? buildSummaryRows(pricing)
     : buildFullServiceSummaryRows(pricing, p?.schedule);
   if (!isSelfFlow && items.some((item) => item.sku === "ceremony-benches")) {
-    summaryRows.push({ label: BENCH_VEHICLE_NOTICE, isNotice: true });
+    if (!summaryRows.some((row) => row.isHeading && row.label === "Additional service fees")) {
+      const beforeTax = summaryRows.findIndex((row) => row.label === "Sales tax (8.875%)" || row.isTotal);
+      summaryRows.splice(beforeTax < 0 ? summaryRows.length : beforeTax, 0, { label: "Additional service fees", isHeading: true });
+    }
+    const beforeTax = summaryRows.findIndex((row) => row.label === "Sales tax (8.875%)" || row.isTotal);
+    summaryRows.splice(beforeTax < 0 ? summaryRows.length : beforeTax, 0, { label: "Bench delivery surcharge", status: "Subject to review" });
   }
   const venueNotes = formatVenueNotes(addr.notes);
   const invoiceCopy = buildInvoiceCopy({
