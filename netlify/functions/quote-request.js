@@ -227,6 +227,19 @@ const summaryWindowLabel = (typeRaw, rangeRaw) => {
     : `${hour12(start)} ${period(start)}–${hour12(end)} ${period(end)}`;
 };
 
+const BENCH_VEHICLE_NOTICE = "Due to their size, ceremony benches may require an oversized vehicle surcharge on smaller orders, depending on the quantity and combination of furniture requested. Any applicable surcharge will be confirmed upon review of your order.";
+
+// Cached pages may still send the retired fee in their pricing payload.
+const removeLegacyOversizedFee = (pricing) => {
+  const fee = Number(pricing.oversized);
+  if (!Number.isFinite(fee) || fee <= 0) return pricing;
+  const feeTax = fee * 0.08875;
+  const { oversized, ...updated } = pricing;
+  if (Number.isFinite(Number(pricing.tax))) updated.tax = Number(pricing.tax) - feeTax;
+  if (Number.isFinite(Number(pricing.total))) updated.total = Number(pricing.total) - fee - feeTax;
+  return updated;
+};
+
 const buildFullServiceSummaryRows = (pricing, rawSchedule = {}) => {
   const s = rawSchedule || {};
   const dropType = safe(s.dropoff_timeslot_type || s.dropoffTimeslotType);
@@ -263,7 +276,6 @@ const buildFullServiceSummaryRows = (pricing, rawSchedule = {}) => {
     const n = amount(val);
     if (Number.isFinite(n) && Math.abs(n) >= 0.000001) extra.push({ label, value: n });
   };
-  addExtra("Oversized Furniture Delivery Surcharge", pricing?.oversized);
   addExtra("Rush fee (≤2 days)", pricing?.rush);
   if (dropPremium) addExtra(slotLabel("delivery", dropType, dropValue), pricing?.dropFee);
   if (pickPremium) addExtra(slotLabel("pickup", pickType, pickValue), pricing?.pickFee);
@@ -418,6 +430,7 @@ const htmlTableSummary = (rows) => {
 
   const body = rows
     .map((r, index) => {
+      if (r.isNotice) return `<tr><td colspan="2" style="padding:12px 0 8px;">${escapeHtml(r.label)}</td></tr>`;
       if (r.isHeading) return `
         <tr>
           <td colspan="2" style="padding:16px 0 6px; border-top:1px solid #ccc; font-weight:700;">
@@ -463,7 +476,7 @@ const textItems = (items) =>
     .join("\n");
 
 const textSummary = (rows) =>
-  rows.map((r) => r.isHeading ? `\n${r.label}:` : `${r.isSubtotal || r.isTotal ? "" : "- "}${r.label}: ${fmtMoneyOrDash(r.value)}`).join("\n");
+  rows.map((r) => r.isNotice ? `\n${r.label}` : r.isHeading ? `\n${r.label}:` : `${r.isSubtotal || r.isTotal ? "" : "- "}${r.label}: ${fmtMoneyOrDash(r.value)}`).join("\n");
 
 async function sendResend({ apiKey, from, to, subject, text, html }) {
   const r = await fetch("https://api.resend.com/emails", {
@@ -565,10 +578,14 @@ export default async (req) => {
 
   const schedule = getSchedule(p);
   const addr = getAddress(p);
-  const pricing = p?.pricing || p?.totals || {};
+  const submittedPricing = p?.pricing || p?.totals || {};
+  const pricing = isSelfFlow ? submittedPricing : removeLegacyOversizedFee(submittedPricing);
   const summaryRows = isSelfFlow
     ? buildSummaryRows(pricing)
     : buildFullServiceSummaryRows(pricing, p?.schedule);
+  if (!isSelfFlow && items.some((item) => item.sku === "ceremony-benches")) {
+    summaryRows.push({ label: BENCH_VEHICLE_NOTICE, isNotice: true });
+  }
   const venueNotes = formatVenueNotes(addr.notes);
   const invoiceCopy = buildInvoiceCopy({
     customerName, customerEmail, phone: safe(customer.phone || p?.phone || customer.phone_number || customer.phoneNumber),
